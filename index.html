@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Azure Command Center v1.0.4</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Space Mono', monospace; background: #E4E3E0; color: #141414; min-height: 100vh; }
+
+    .sidebar {
+      position: fixed; left: 0; top: 0; bottom: 0; width: 288px;
+      background: white; border-right: 1px solid #141414; z-index: 20;
+      display: flex; flex-direction: column;
+    }
+    .sidebar-brand { padding: 2rem; border-bottom: 1px solid #141414; }
+    .sidebar-brand-row { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
+    .sidebar-icon { width: 2rem; height: 2rem; background: #141414; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .brand-name { font-family: 'Space Mono', monospace; font-weight: 700; letter-spacing: -0.05em; text-transform: uppercase; font-size: 0.875rem; }
+    .brand-sub { font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.625rem; opacity: 0.5; text-transform: uppercase; letter-spacing: 0.15em; }
+
+    .sidebar-nav { flex: 1; padding: 1rem; display: flex; flex-direction: column; gap: 0.25rem; overflow-y: auto; }
+    .nav-section-label { padding: 0.5rem 1rem; font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.625rem; text-transform: uppercase; letter-spacing: 0.15em; opacity: 0.4; }
+    .nav-btn {
+      display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem;
+      font-size: 0.7rem; font-family: 'Space Mono', monospace; text-transform: uppercase;
+      letter-spacing: -0.02em; border: 1px solid transparent; width: 100%;
+      text-align: left; cursor: pointer; background: transparent; color: #141414;
+      transition: all 0.15s;
+    }
+    .nav-btn:not(.active) { opacity: 0.6; }
+    .nav-btn:not(.active):hover { background: #f5f5f4; opacity: 1; }
+    .nav-btn.active { background: #141414; color: #E4E3E0; font-weight: 700; }
+
+    .sidebar-user { padding: 2rem; border-top: 1px solid #141414; background: #fafaf9; }
+    .user-row { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+    .user-avatar { width: 2.5rem; height: 2.5rem; border-radius: 50%; background: #e5e5e5; border: 1px solid #141414; overflow: hidden; flex-shrink: 0; }
+    .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .user-name { font-family: 'Space Mono', monospace; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; }
+    .user-role { font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.625rem; opacity: 0.5; margin-top: 2px; }
+    .btn-settings {
+      width: 100%; border: 1px solid #141414; padding: 0.5rem;
+      font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.625rem;
+      text-transform: uppercase; letter-spacing: 0.15em; background: transparent;
+      cursor: pointer; transition: all 0.15s; color: #141414;
+    }
+    .btn-settings:hover { background: #141414; color: #E4E3E0; }
+
+    .main { margin-left: 288px; padding: 3rem; }
+
+    .header { margin-bottom: 3rem; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 2rem; }
+    .header-badges { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+    .badge-dark { font-family: 'Space Mono', monospace; font-size: 0.625rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; padding: 0.125rem 0.5rem; background: #141414; color: #E4E3E0; }
+    .badge-outline { font-family: 'Space Mono', monospace; font-size: 0.625rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; padding: 0.125rem 0.5rem; border: 1px solid #141414; }
+    h1 { font-family: 'Space Mono', monospace; font-size: clamp(1.5rem, 3vw, 2.75rem); font-weight: 700; letter-spacing: -0.05em; text-transform: uppercase; line-height: 1; margin-bottom: 1rem; }
+    .header-desc { font-family: 'Playfair Display', serif; font-style: italic; font-size: 1.125rem; opacity: 0.6; max-width: 42rem; }
+    .header-right { display: flex; align-items: center; gap: 1rem; }
+    .header-date { text-align: right; }
+    .header-date-label { font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.6875rem; opacity: 0.5; text-transform: uppercase; }
+    .header-date-val { font-family: 'Space Mono', monospace; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-top: 2px; }
+    .btn-icon { width: 3rem; height: 3rem; border: 1px solid #141414; display: flex; align-items: center; justify-content: center; background: transparent; cursor: pointer; transition: all 0.15s; color: #141414; }
+    .btn-icon:hover { background: #141414; color: #E4E3E0; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2rem; margin-bottom: 2rem; }
+    .card { background: white; border: 1px solid #141414; padding: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem; box-shadow: 4px 4px 0 rgba(20,20,20,1); }
+    .card-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #141414; padding-bottom: 1rem; margin-bottom: 0.25rem; }
+    .card-header-title { font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.6; }
+    .stat-label { font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.5; }
+    .stat-val-row { display: flex; align-items: baseline; gap: 0.5rem; }
+    .stat-val { font-family: 'Space Mono', monospace; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.05em; }
+    .stat-trend { font-family: 'Space Mono', monospace; font-size: 0.625rem; font-weight: 700; color: #16a34a; display: flex; align-items: center; }
+    .stat-sub { font-family: 'Space Mono', monospace; font-size: 0.625rem; opacity: 0.4; }
+
+    .dashboard-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 2rem; }
+    .main-viz { display: flex; flex-direction: column; gap: 2rem; }
+    .viz-card { background: white; border: 1px solid #141414; padding: 1.5rem; box-shadow: 4px 4px 0 rgba(20,20,20,1); min-height: 500px; display: flex; flex-direction: column; gap: 1rem; }
+    .side-cards { display: flex; flex-direction: column; gap: 2rem; }
+
+    .view { display: none; flex: 1; }
+    .view.active { display: flex; flex-direction: column; }
+
+    .chart-wrap { position: relative; flex: 1; min-height: 380px; }
+
+    /* Website view */
+    .website-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: center; flex: 1; }
+    .donut-wrap { position: relative; height: 320px; }
+    .legend-title { font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.1em; border-bottom: 1px solid #141414; padding-bottom: 0.5rem; margin-bottom: 1rem; }
+    .legend-item { display: flex; justify-content: space-between; align-items: center; font-family: 'Space Mono', monospace; font-size: 0.6875rem; margin-bottom: 0.5rem; }
+    .legend-dot { width: 0.75rem; height: 0.75rem; border: 1px solid #141414; flex-shrink: 0; }
+    .legend-left { display: flex; align-items: center; gap: 0.5rem; }
+    .legend-name { opacity: 0.6; }
+    .legend-val { font-weight: 700; }
+
+    /* Profit view */
+    .profit-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; width: 100%; }
+    .profit-metric { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+    .profit-metric-label { font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.5; }
+    .profit-metric-val { font-family: 'Space Mono', monospace; font-size: 2.25rem; font-weight: 700; }
+    .margin-box { width: 100%; max-width: 42rem; background: white; border: 1px solid #141414; padding: 2rem; }
+    .margin-box-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 1rem; }
+    .margin-box-label { font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.1em; }
+    .margin-box-pct { font-family: 'Space Mono', monospace; font-size: 3rem; font-weight: 700; letter-spacing: -0.05em; line-height: 1; }
+    .margin-bar { width: 100%; height: 3rem; background: #f5f5f4; border: 1px solid #141414; position: relative; overflow: hidden; }
+    .margin-fill { position: absolute; top: 0; left: 0; bottom: 0; background: #141414; width: 67.2%; }
+    .margin-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'Space Mono', monospace; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #E4E3E0; }
+
+    /* Payments view */
+    .payments-list { display: flex; flex-direction: column; gap: 1rem; width: 100%; }
+    .payment-row { border: 1px solid #141414; padding: 1.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; transition: background 0.15s; }
+    .payment-row:hover { background: #fafaf9; }
+    .payment-left { display: flex; align-items: center; gap: 1.5rem; }
+    .payment-icon { width: 3rem; height: 3rem; border: 1px solid #141414; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .payment-icon.paid { background: #dcfce7; }
+    .payment-icon.pending { background: #ffedd5; }
+    .payment-icon.not-started { background: #f5f5f4; }
+    .payment-milestone { font-family: 'Space Mono', monospace; font-size: 0.875rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem; }
+    .payment-date { font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.75rem; opacity: 0.5; text-transform: uppercase; letter-spacing: 0.1em; }
+    .payment-right { display: flex; align-items: center; gap: 2rem; }
+    .payment-amount-label { font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.625rem; opacity: 0.5; text-transform: uppercase; margin-bottom: 0.25rem; }
+    .payment-amount { font-family: 'Space Mono', monospace; font-size: 1.25rem; font-weight: 700; }
+    .status-badge { padding: 0.25rem 1rem; font-family: 'Space Mono', monospace; font-size: 0.625rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; border: 1px solid #141414; white-space: nowrap; }
+    .status-badge.paid { background: #141414; color: #E4E3E0; }
+    .status-badge.pending { background: white; color: #141414; }
+
+    /* Progress */
+    .progress-group { display: flex; flex-direction: column; gap: 1.25rem; }
+    .progress-row { }
+    .progress-labels { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+    .progress-label { font-family: 'Space Mono', monospace; font-size: 0.625rem; text-transform: uppercase; font-weight: 700; }
+    .progress-track { width: 100%; height: 8px; background: #f5f5f4; border: 1px solid #141414; }
+    .progress-fill { height: 100%; }
+
+    /* Alert card */
+    .alert-card { background: #fff7ed; border: 1px solid #fed7aa; box-shadow: 4px 4px 0 rgba(251,146,60,1); }
+    .alert-card .card-header-title { color: #7c2d12; opacity: 1; }
+    .alert-item { display: flex; gap: 0.75rem; }
+    .alert-title { font-family: 'Space Mono', monospace; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; color: #7c2d12; margin-bottom: 0.25rem; }
+    .alert-desc { font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.625rem; color: #9a3412; opacity: 0.85; }
+
+    /* Export btns */
+    .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .export-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1rem; border: 1px solid #141414; cursor: pointer; background: transparent; gap: 0.5rem; transition: background 0.15s; font-family: 'Space Mono', monospace; font-size: 0.5625rem; font-weight: 700; text-transform: uppercase; color: #141414; }
+    .export-btn:hover { background: #fafaf9; }
+
+    .footer { margin-left: 288px; border-top: 1px solid #141414; padding: 3rem; background: white; }
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2rem; }
+    .footer-brand { display: flex; align-items: center; gap: 1rem; }
+    .footer-icon { width: 3rem; height: 3rem; background: #141414; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .footer-name { font-family: 'Space Mono', monospace; font-size: 0.875rem; font-weight: 700; text-transform: uppercase; letter-spacing: -0.05em; margin-bottom: 0.25rem; }
+    .footer-sub { font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.6875rem; opacity: 0.5; text-transform: uppercase; letter-spacing: 0.1em; }
+    .footer-meta { display: flex; gap: 3rem; }
+    .footer-meta-item { text-align: right; }
+    .footer-meta-label { font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.625rem; opacity: 0.5; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.25rem; }
+    .footer-meta-val { font-family: 'Space Mono', monospace; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+
+    @media (max-width: 1024px) {
+      .sidebar { display: none; }
+      .main, .footer { margin-left: 0; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .dashboard-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .stats-grid { grid-template-columns: 1fr; }
+      .main { padding: 1.5rem; }
+      .website-grid { grid-template-columns: 1fr; }
+      .profit-metrics { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="sidebar-brand-row">
+      <div class="sidebar-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#E4E3E0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      </div>
+      <span class="brand-name">Azure Command</span>
+    </div>
+    <p class="brand-sub">Financial Intelligence Unit</p>
+  </div>
+
+  <nav class="sidebar-nav">
+    <p class="nav-section-label">Project Documents</p>
+    <button class="nav-btn active" data-view="overview" onclick="switchView('overview')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+      Project Financial Overview
+    </button>
+    <button class="nav-btn" data-view="budget" onclick="switchView('budget')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+      Budget vs Actual Tracking
+    </button>
+    <button class="nav-btn" data-view="payments" onclick="switchView('payments')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+      Payment Schedule
+    </button>
+    <button class="nav-btn" data-view="profit" onclick="switchView('profit')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+      Profit &amp; Margin Analysis
+    </button>
+    <button class="nav-btn" data-view="website" onclick="switchView('website')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      Website Build Breakdown
+    </button>
+  </nav>
+
+  <div class="sidebar-user">
+    <div class="user-row">
+      <div class="user-avatar">
+        <img src="https://picsum.photos/seed/nui/100/100" alt="Nui Mauri" referrerpolicy="no-referrer">
+      </div>
+      <div>
+        <div class="user-name">Nui Mauri</div>
+        <div class="user-role">Lead Consultant</div>
+      </div>
+    </div>
+    <button class="btn-settings">Project Settings</button>
+  </div>
+</aside>
+
+<!-- ═══════════════ MAIN ═══════════════ -->
+<main class="main">
+
+  <header class="header">
+    <div>
+      <div class="header-badges">
+        <span class="badge-dark">Project: Azure-2026</span>
+        <span class="badge-outline">Status: Active</span>
+      </div>
+      <h1 id="page-title">Project Financial Overview</h1>
+      <p class="header-desc">Visual analytics and financial breakdown for the Coastal Breeze Hospitality Group digital launch.</p>
+    </div>
+    <div class="header-right">
+      <div class="header-date">
+        <div class="header-date-label">Last Updated</div>
+        <div class="header-date-val">26 Mar 2026 — 23:59</div>
+      </div>
+      <button class="btn-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="card" style="border-left:4px solid #3b82f6;">
+      <div class="stat-label" style="color:#3b82f6;">Total Investment</div>
+      <div class="stat-val-row"><span class="stat-val">$16,775.00</span></div>
+      <div class="stat-sub">Including 10% GST</div>
+    </div>
+    <div class="card" style="border-left:4px solid #10b981;">
+      <div class="stat-label" style="color:#10b981;">Total Spent</div>
+      <div class="stat-val-row">
+        <span class="stat-val">$10,450.00</span>
+        <span class="stat-trend"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>+12%</span>
+      </div>
+      <div class="stat-sub">62.3% of total budget</div>
+    </div>
+    <div class="card" style="border-left:4px solid #8b5cf6;">
+      <div class="stat-label" style="color:#8b5cf6;">Project Margin</div>
+      <div class="stat-val-row">
+        <span class="stat-val">67.2%</span>
+        <span class="stat-trend"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>+12%</span>
+      </div>
+      <div class="stat-sub">$8,401.15 Net Profit</div>
+    </div>
+    <div class="card" style="border-left:4px solid #f97316;">
+      <div class="stat-label" style="color:#f97316;">Days to Launch</div>
+      <div class="stat-val-row"><span class="stat-val">61</span></div>
+      <div class="stat-sub">Target: 26 May 2026</div>
+    </div>
+  </div>
+
+  <!-- Dashboard Grid -->
+  <div class="dashboard-grid">
+
+    <!-- Main Viz -->
+    <div class="main-viz">
+      <div class="viz-card">
+        <div class="card-header">
+          <span class="card-header-title">Financial Trajectory &amp; Breakdown</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.4"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
+
+        <!-- View: Overview -->
+        <div id="view-overview" class="view active">
+          <div class="chart-wrap"><canvas id="chart-overview"></canvas></div>
+        </div>
+
+        <!-- View: Budget -->
+        <div id="view-budget" class="view">
+          <div class="chart-wrap"><canvas id="chart-budget"></canvas></div>
+        </div>
+
+        <!-- View: Payments -->
+        <div id="view-payments" class="view">
+          <div class="payments-list">
+            <div class="payment-row">
+              <div class="payment-left">
+                <div class="payment-icon paid">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+                </div>
+                <div>
+                  <div class="payment-milestone">Initial Deposit (50%)</div>
+                  <div class="payment-date">11 Mar 2026</div>
+                </div>
+              </div>
+              <div class="payment-right">
+                <div>
+                  <div class="payment-amount-label">Amount (AUD)</div>
+                  <div class="payment-amount">$6,875</div>
+                </div>
+                <span class="status-badge paid">Paid</span>
+              </div>
+            </div>
+            <div class="payment-row">
+              <div class="payment-left">
+                <div class="payment-icon pending">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9a3412" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                </div>
+                <div>
+                  <div class="payment-milestone">Final Payment (50%)</div>
+                  <div class="payment-date">Upon Completion</div>
+                </div>
+              </div>
+              <div class="payment-right">
+                <div>
+                  <div class="payment-amount-label">Amount (AUD)</div>
+                  <div class="payment-amount">$6,875</div>
+                </div>
+                <span class="status-badge pending">Pending</span>
+              </div>
+            </div>
+            <div class="payment-row">
+              <div class="payment-left">
+                <div class="payment-icon not-started">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9a3412" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                </div>
+                <div>
+                  <div class="payment-milestone">Monthly Fee M1</div>
+                  <div class="payment-date">Post-Launch</div>
+                </div>
+              </div>
+              <div class="payment-right">
+                <div>
+                  <div class="payment-amount-label">Amount (AUD)</div>
+                  <div class="payment-amount">$3,025</div>
+                </div>
+                <span class="status-badge pending">Not Started</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- View: Profit -->
+        <div id="view-profit" class="view" style="align-items:center; justify-content:center; gap:2.5rem; padding:1rem 0;">
+          <div class="profit-metrics">
+            <div class="profit-metric">
+              <span class="profit-metric-label">Total Revenue</span>
+              <span class="profit-metric-val">$12,500</span>
+            </div>
+            <div class="profit-metric">
+              <span class="profit-metric-label">Hard Expenses</span>
+              <span class="profit-metric-val" style="color:#dc2626;">$4,098</span>
+            </div>
+            <div class="profit-metric">
+              <span class="profit-metric-label">Net Profit</span>
+              <span class="profit-metric-val" style="color:#16a34a;">$8,401</span>
+            </div>
+          </div>
+          <div class="margin-box">
+            <div class="margin-box-header">
+              <span class="margin-box-label">Margin Efficiency</span>
+              <span class="margin-box-pct">67.2%</span>
+            </div>
+            <div class="margin-bar">
+              <div class="margin-fill" style="background:linear-gradient(90deg,#8b5cf6,#3b82f6);"></div>
+              <div class="margin-text">Labor Value Retention</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- View: Website -->
+        <div id="view-website" class="view">
+          <div class="website-grid">
+            <div class="donut-wrap"><canvas id="chart-website"></canvas></div>
+            <div>
+              <div class="legend-title">Website Hard Costs ($4,098.85)</div>
+              <div id="website-legend"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Side Cards -->
+    <div class="side-cards">
+
+      <!-- Project Health -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-header-title">Project Health</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.4"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        </div>
+        <div class="progress-group">
+          <div class="progress-row">
+            <div class="progress-labels">
+              <span class="progress-label">Budget Utilisation</span>
+              <span class="progress-label">62.3%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:62.3%;background:linear-gradient(90deg,#3b82f6,#60a5fa);"></div></div>
+          </div>
+          <div class="progress-row">
+            <div class="progress-labels">
+              <span class="progress-label">Timeline Progress</span>
+              <span class="progress-label">45.0%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:45%;background:linear-gradient(90deg,#8b5cf6,#a78bfa);"></div></div>
+          </div>
+          <div class="progress-row">
+            <div class="progress-labels">
+              <span class="progress-label">Risk Level</span>
+              <span class="progress-label" style="color:#16a34a;">Low</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:15%;background:#16a34a;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Critical Alerts -->
+      <div class="card alert-card">
+        <div class="card-header" style="border-bottom-color:#fed7aa;">
+          <span class="card-header-title">Critical Alerts</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:1rem;">
+          <div class="alert-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <div>
+              <div class="alert-title">Budget Overrun: Phase 2 Dev</div>
+              <div class="alert-desc">Plugin costs exceeded $4,000 budget by $98.85. Absorbed into margin.</div>
+            </div>
+          </div>
+          <div class="alert-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <div>
+              <div class="alert-title">Marketing Setup Pending</div>
+              <div class="alert-desc">Phase 3 must commence by 01 April to meet 26 May launch target.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Export -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-header-title">Quick Export</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.4"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <div class="export-grid">
+          <button class="export-btn" onclick="window.print()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            PDF Report
+          </button>
+          <button class="export-btn" onclick="exportCSV()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            CSV Data
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<!-- ═══════════════ FOOTER ═══════════════ -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <div class="footer-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#E4E3E0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      </div>
+      <div>
+        <div class="footer-name">Azure Command Center v1.0.4</div>
+        <div class="footer-sub">Proprietary Financial Intelligence Platform</div>
+      </div>
+    </div>
+    <div class="footer-meta">
+      <div class="footer-meta-item">
+        <div class="footer-meta-label">Consultant</div>
+        <div class="footer-meta-val">Nui Mauri Digital</div>
+      </div>
+      <div class="footer-meta-item">
+        <div class="footer-meta-label">Client</div>
+        <div class="footer-meta-val">Coastal Breeze Hospitality</div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const BUDGET_DATA = [
+    { name: 'Strategy',     budgeted: 1500, actual: 1500 },
+    { name: 'UI/UX Design', budgeted: 4000, actual: 4000 },
+    { name: 'Development',  budgeted: 4000, actual: 4098 },
+    { name: 'Marketing',    budgeted: 3000, actual: 0    },
+  ];
+
+  const WEBSITE_EXPENSES = [
+    { name: 'Hosting',          value: 719.95, color: '#3b82f6' },
+    { name: 'Theme/Builder',    value: 507.00, color: '#8b5cf6' },
+    { name: 'SEO/Analytics',    value: 448.50, color: '#10b981' },
+    { name: 'Forms/Booking',    value: 586.50, color: '#f97316' },
+    { name: 'Security/Perf',    value: 592.90, color: '#ef4444' },
+    { name: 'Social/Content',   value: 547.00, color: '#ec4899' },
+    { name: 'Legal/Compliance', value:  99.00, color: '#f59e0b' },
+    { name: 'Media/Stock',      value: 598.00, color: '#06b6d4' },
+  ];
+
+  const VIEW_TITLES = {
+    overview: 'Project Financial Overview',
+    budget:   'Budget vs Actual Tracking',
+    payments: 'Payment Schedule',
+    profit:   'Profit & Margin Analysis',
+    website:  'Website Build Breakdown',
+  };
+
+  const charts = {};
+
+  function switchView(id) {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === id));
+    document.getElementById('page-title').textContent = VIEW_TITLES[id];
+    ['overview','budget','payments','profit','website'].forEach(v => {
+      document.getElementById('view-' + v).classList.toggle('active', v === id);
+    });
+    if (id === 'overview') initBarChart('chart-overview');
+    if (id === 'budget')   initBarChart('chart-budget');
+    if (id === 'website')  initDonutChart();
+  }
+
+  function barChartConfig() {
+    return {
+      type: 'bar',
+      data: {
+        labels: BUDGET_DATA.map(d => d.name),
+        datasets: [
+          { label: 'Budgeted (AUD)',     data: BUDGET_DATA.map(d => d.budgeted), backgroundColor: 'rgba(96,165,250,0.7)',  borderColor: '#3b82f6', borderWidth: 2, borderRadius: 4 },
+          { label: 'Actual Spent (AUD)', data: BUDGET_DATA.map(d => d.actual),   backgroundColor: 'rgba(52,211,153,0.85)', borderColor: '#10b981', borderWidth: 2, borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'top', align: 'end', labels: { font: { family: 'Space Mono', size: 10 }, usePointStyle: false } },
+          tooltip: {
+            backgroundColor: '#141414',
+            titleFont: { family: 'Space Mono', size: 11 }, bodyFont: { family: 'Space Mono', size: 11 },
+            callbacks: { label: ctx => ' ' + ctx.dataset.label + ': $' + ctx.raw.toLocaleString() }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, border: { color: '#141414' }, ticks: { font: { family: 'Space Mono', size: 10 } } },
+          y: { grid: { color: '#E4E3E0' }, border: { color: '#141414' }, ticks: { font: { family: 'Space Mono', size: 10 }, callback: v => '$' + v.toLocaleString() } }
+        }
+      }
+    };
+  }
+
+  function initBarChart(canvasId) {
+    if (charts[canvasId]) return;
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    charts[canvasId] = new Chart(canvas, barChartConfig());
+  }
+
+  function initDonutChart() {
+    if (charts['website']) return;
+    const canvas = document.getElementById('chart-website');
+    if (!canvas) return;
+
+    const legend = document.getElementById('website-legend');
+    if (legend && !legend.innerHTML) {
+      WEBSITE_EXPENSES.forEach(item => {
+        legend.innerHTML += `<div class="legend-item">
+          <div class="legend-left">
+            <div class="legend-dot" style="background:${item.color};"></div>
+            <span class="legend-name">${item.name}</span>
+          </div>
+          <span class="legend-val">$${item.value.toFixed(2)}</span>
+        </div>`;
+      });
+    }
+
+    charts['website'] = new Chart(canvas, {
+      type: 'doughnut',
+      data: {
+        labels: WEBSITE_EXPENSES.map(d => d.name),
+        datasets: [{ data: WEBSITE_EXPENSES.map(d => d.value), backgroundColor: WEBSITE_EXPENSES.map(d => d.color), borderColor: '#141414', borderWidth: 1 }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '60%',
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#141414',
+            titleFont: { family: 'Space Mono', size: 11 }, bodyFont: { family: 'Space Mono', size: 11 },
+            callbacks: { label: ctx => ' ' + ctx.label + ': $' + ctx.raw.toFixed(2) }
+          }
+        }
+      }
+    });
+  }
+
+  function exportCSV() {
+    const rows = [
+      ['Category','Budgeted (AUD)','Actual (AUD)','Variance'],
+      ...BUDGET_DATA.map(r => [r.name, r.budgeted, r.actual, r.actual - r.budgeted])
+    ];
+    const a = document.createElement('a');
+    a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(rows.map(r => r.join(',')).join('\n'));
+    a.download = 'azure_financials.csv';
+    a.click();
+  }
+
+  window.addEventListener('DOMContentLoaded', () => initBarChart('chart-overview'));
+</script>
+</body>
+</html>
